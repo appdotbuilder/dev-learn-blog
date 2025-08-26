@@ -1,27 +1,19 @@
+import { db } from '../db';
+import { blogArticlesTable } from '../db/schema';
 import { type BlogArticle } from '../schema';
+import { desc } from 'drizzle-orm';
 
-export async function getBlogArticles(): Promise<BlogArticle[]> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is fetching all blog articles from the database.
-    // Should return articles ordered by publication date (newest first).
-    return Promise.resolve([
-        {
-            id: 1,
-            title: "The Future of Web Development",
-            author: "Jane Smith",
-            slug: "future-of-web-development",
-            published_at: new Date(),
-            created_at: new Date(),
-            updated_at: new Date()
-        },
-        {
-            id: 2,
-            title: "Building Scalable Applications",
-            author: "John Doe",
-            slug: "building-scalable-applications",
-            published_at: new Date(),
-            created_at: new Date(),
-            updated_at: new Date()
-        }
-    ]);
-}
+export const getBlogArticles = async (): Promise<BlogArticle[]> => {
+  try {
+    // Fetch all blog articles ordered by publication date (newest first)
+    const results = await db.select()
+      .from(blogArticlesTable)
+      .orderBy(desc(blogArticlesTable.published_at))
+      .execute();
+
+    return results;
+  } catch (error) {
+    console.error('Failed to fetch blog articles:', error);
+    throw error;
+  }
+};

@@ -1,55 +1,46 @@
+import { db } from '../db';
+import { blogArticlesTable, contentBlocksTable } from '../db/schema';
 import { type BlogArticleWithContent } from '../schema';
+import { eq, asc } from 'drizzle-orm';
 
 export async function getBlogArticleBySlug(slug: string): Promise<BlogArticleWithContent | null> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is fetching a single blog article by its slug
-    // along with all its content blocks ordered by the 'order' field.
-    
-    if (slug === "future-of-web-development") {
-        return Promise.resolve({
-            id: 1,
-            title: "The Future of Web Development",
-            author: "Jane Smith",
-            slug: "future-of-web-development",
-            published_at: new Date(),
-            created_at: new Date(),
-            updated_at: new Date(),
-            content_blocks: [
-                {
-                    id: "article-block-1",
-                    type: "text",
-                    content: "Web development is evolving at an unprecedented pace. New frameworks, tools, and paradigms emerge constantly, reshaping how we build applications for the modern web.",
-                    language: null,
-                    alt_text: null,
-                    order: 1
-                },
-                {
-                    id: "article-block-2",
-                    type: "image",
-                    content: "https://example.com/web-dev-future.jpg",
-                    language: null,
-                    alt_text: "Futuristic web development workspace",
-                    order: 2
-                },
-                {
-                    id: "article-block-3",
-                    type: "text",
-                    content: "One of the most significant trends is the move towards full-stack TypeScript applications.",
-                    language: null,
-                    alt_text: null,
-                    order: 3
-                },
-                {
-                    id: "article-block-4",
-                    type: "code",
-                    content: "// Modern React component with TypeScript\ninterface Props {\n  title: string;\n  children: React.ReactNode;\n}\n\nconst Article: React.FC<Props> = ({ title, children }) => {\n  return (\n    <article>\n      <h1>{title}</h1>\n      {children}\n    </article>\n  );\n};",
-                    language: "typescript",
-                    alt_text: null,
-                    order: 4
-                }
-            ]
-        });
+  try {
+    // First, find the blog article by slug
+    const articles = await db.select()
+      .from(blogArticlesTable)
+      .where(eq(blogArticlesTable.slug, slug))
+      .execute();
+
+    if (articles.length === 0) {
+      return null;
     }
-    
-    return Promise.resolve(null);
+
+    const article = articles[0];
+
+    // Then, fetch all content blocks for this blog article, ordered by the 'order' field
+    const contentBlocksData = await db.select()
+      .from(contentBlocksTable)
+      .where(eq(contentBlocksTable.parent_id, article.id))
+      .orderBy(asc(contentBlocksTable.order))
+      .execute();
+
+    // Map content blocks to match the ContentBlock schema (excluding parent_type and parent_id)
+    const contentBlocks = contentBlocksData.map(block => ({
+      id: block.id,
+      type: block.type,
+      content: block.content,
+      language: block.language,
+      alt_text: block.alt_text,
+      order: block.order
+    }));
+
+    // Return the blog article with its content blocks
+    return {
+      ...article,
+      content_blocks: contentBlocks
+    };
+  } catch (error) {
+    console.error('Failed to fetch blog article by slug:', error);
+    throw error;
+  }
 }

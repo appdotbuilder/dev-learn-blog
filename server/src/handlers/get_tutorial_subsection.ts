@@ -1,42 +1,57 @@
+import { db } from '../db';
+import { tutorialsTable, tutorialSubsectionsTable, contentBlocksTable } from '../db/schema';
 import { type TutorialSubsectionWithContent } from '../schema';
+import { eq, and, asc } from 'drizzle-orm';
 
 export async function getTutorialSubsection(
     tutorialSlug: string, 
     subsectionSlug: string
 ): Promise<TutorialSubsectionWithContent | null> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is fetching a tutorial subsection by tutorial slug and subsection slug
-    // along with all its content blocks ordered by the 'order' field.
-    
-    if (tutorialSlug === "getting-started-typescript" && subsectionSlug === "introduction") {
-        return Promise.resolve({
-            id: 1,
-            tutorial_id: 1,
-            title: "Introduction",
-            slug: "introduction",
-            order: 1,
-            created_at: new Date(),
-            updated_at: new Date(),
-            content_blocks: [
-                {
-                    id: "block-1",
-                    type: "text",
-                    content: "TypeScript is a strongly typed programming language that builds on JavaScript.",
-                    language: null,
-                    alt_text: null,
-                    order: 1
-                },
-                {
-                    id: "block-2",
-                    type: "code",
-                    content: "const message: string = 'Hello, TypeScript!';",
-                    language: "typescript",
-                    alt_text: null,
-                    order: 2
-                }
-            ]
-        });
+    try {
+        // First, find the tutorial by slug
+        const tutorials = await db.select()
+            .from(tutorialsTable)
+            .where(eq(tutorialsTable.slug, tutorialSlug))
+            .execute();
+
+        if (tutorials.length === 0) {
+            return null;
+        }
+
+        const tutorial = tutorials[0];
+
+        // Then find the subsection by tutorial_id and subsection slug
+        const subsections = await db.select()
+            .from(tutorialSubsectionsTable)
+            .where(and(
+                eq(tutorialSubsectionsTable.tutorial_id, tutorial.id),
+                eq(tutorialSubsectionsTable.slug, subsectionSlug)
+            ))
+            .execute();
+
+        if (subsections.length === 0) {
+            return null;
+        }
+
+        const subsection = subsections[0];
+
+        // Get all content blocks for this subsection, ordered by the 'order' field
+        const contentBlocks = await db.select()
+            .from(contentBlocksTable)
+            .where(and(
+                eq(contentBlocksTable.parent_type, 'tutorial_subsection'),
+                eq(contentBlocksTable.parent_id, subsection.id)
+            ))
+            .orderBy(asc(contentBlocksTable.order))
+            .execute();
+
+        // Return the subsection with its content blocks
+        return {
+            ...subsection,
+            content_blocks: contentBlocks
+        };
+    } catch (error) {
+        console.error('Failed to get tutorial subsection:', error);
+        throw error;
     }
-    
-    return Promise.resolve(null);
 }
